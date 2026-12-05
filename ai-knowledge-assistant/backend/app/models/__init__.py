@@ -14,12 +14,13 @@ from app.models.enums import (
     ToolCallStatus,
 )
 from app.models.leave import LeaveBalance, LeaveRequest
+from app.models.leave_rule import LeavePolicyRule
 from app.models.ticket import EmailDraft, Ticket
 
 __all__ = [
     "ChatMessage", "Conversation", "PendingAction", "ToolCallLog",
     "Document", "DocumentChunk", "Employee", "PublicHoliday",
-    "LeaveBalance", "LeaveRequest", "EmailDraft", "Ticket",
+    "LeaveBalance", "LeaveRequest", "LeavePolicyRule", "EmailDraft", "Ticket",
     "DocumentStatus", "LeaveStatus", "LeaveType", "MessageRole", "PendingActionStatus",
     "TicketCategory", "TicketPriority", "TicketStatus", "ToolCallStatus",
 ]

@@ -26,6 +26,7 @@ from app.models import (
     EmailDraft,
     Employee,
     LeaveBalance,
+    LeavePolicyRule,
     LeaveRequest,
     LeaveStatus,
     LeaveType,
@@ -54,6 +55,20 @@ HOLIDAYS: list[tuple[date, str]] = [
     (date(2026, 12, 25), "Christmas"),
     (date(2027, 1, 1), "New Year's Day"),
     (date(2027, 1, 26), "Republic Day"),
+]
+
+# Machine-readable leave rules — must match Leave Policy (HR-POL-001 v3.2).
+LEAVE_RULES = [
+    dict(leave_type=LeaveType.CASUAL, annual_allotment=Decimal("12"), carry_forward_allowed=False,
+         max_carry_forward=Decimal("0"), min_notice_days=2, notice_day_type="working",
+         max_consecutive_days=3, policy_reference="Leave Policy §4, §7.3"),
+    dict(leave_type=LeaveType.SICK, annual_allotment=Decimal("10"), carry_forward_allowed=False,
+         max_carry_forward=Decimal("0"), min_notice_days=0, notice_day_type="calendar",
+         max_consecutive_days=None, policy_reference="Leave Policy §5, §7.3"),
+    dict(leave_type=LeaveType.EARNED, annual_allotment=Decimal("18"), carry_forward_allowed=True,
+         max_carry_forward=Decimal("10"), min_notice_days=7, notice_day_type="calendar",
+         max_consecutive_days=None, long_leave_threshold_days=5, long_leave_notice_days=21,
+         policy_reference="Leave Policy §6, §7.1-7.2"),
 ]
 
 # code, name, email, department, designation, manager_code, date_of_joining
@@ -106,13 +121,14 @@ def reset(db: Session) -> None:
     """Wipe business data (documents/chunks are kept) and restart ID sequences."""
     tables = ", ".join(m.__tablename__ for m in (
         ToolCallLog, PendingAction, ChatMessage, Conversation, EmailDraft,
-        Ticket, LeaveRequest, LeaveBalance, PublicHoliday, Employee))
+        Ticket, LeaveRequest, LeaveBalance, LeavePolicyRule, PublicHoliday, Employee))
     db.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     db.commit()
 
 
 def seed(db: Session) -> None:
     db.add_all(PublicHoliday(holiday_date=d, name=n) for d, n in HOLIDAYS)
+    db.add_all(LeavePolicyRule(effective_from=date(2026, 1, 1), **r) for r in LEAVE_RULES)
 
     by_code: dict[str, Employee] = {}
     for code, name, email, dept, title, _mgr, doj in EMPLOYEES:
@@ -187,7 +203,7 @@ def main() -> int:
             return 0
         seed(db)
         count = len(db.scalars(select(Employee)).all())
-        print(f"Seeded {count} employees, balances for {YEAR}, holidays, leave requests and tickets.")
+        print(f"Seeded {count} employees, leave rules, balances for {YEAR}, holidays, leave requests and tickets.")
     return 0
 
 

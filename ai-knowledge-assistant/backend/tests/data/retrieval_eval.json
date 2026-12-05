@@ -1,0 +1,31 @@
+{
+  "description": "Retrieval evaluation set. Ground truth from sample_documents/README.md fact sheet. Used by `python -m app.rag.evaluate` and by the automated tests.",
+  "supported": [
+    {"q": "How many casual leaves am I entitled to in a year?", "doc": "Leave_Policy.pdf", "section": "4. Casual Leave"},
+    {"q": "Can I carry forward my remaining leaves to next year?", "doc": "Leave_Policy.pdf", "section": "7. Carry Forward and Encashment"},
+    {"q": "How many days of earned leave can be carried forward?", "doc": "Leave_Policy.pdf", "section": "7. Carry Forward and Encashment"},
+    {"q": "How much notice do I need to give for earned leave?", "doc": "Leave_Policy.pdf", "section": "6. Earned Leave"},
+    {"q": "When do I need a medical certificate for sick leave?", "doc": "Leave_Policy.pdf", "section": "5. Sick Leave"},
+    {"q": "How many days of paternity leave do I get?", "doc": "Leave_Policy.pdf", "section": "11. Special Leave"},
+    {"q": "Is Christmas a company holiday?", "doc": "Leave_Policy.pdf", "section": "10. Weekends and Public Holidays"},
+    {"q": "What is the reimbursement limit for hotel stays in metro cities?", "doc": "Travel_and_Reimbursement_Policy.docx", "section": "5. Hotel Accommodation Limits"},
+    {"q": "What is the daily allowance for international travel?", "doc": "Travel_and_Reimbursement_Policy.docx", "section": "6. Daily Allowance (Per Diem)"},
+    {"q": "What is the deadline to submit a travel expense claim?", "doc": "Travel_and_Reimbursement_Policy.docx", "section": "9. Submitting a Claim"},
+    {"q": "How much is reimbursed per km for using my own car?", "doc": "Travel_and_Reimbursement_Policy.docx", "section": "7. Local Conveyance"},
+    {"q": "What is the minimum password length?", "doc": "IT_Usage_Policy.md", "section": "3. Passwords and Authentication"},
+    {"q": "My laptop is not charging, what should I do?", "doc": "IT_Usage_Policy.md", "section": "2. Company Laptops and Devices"},
+    {"q": "How quickly will a high priority IT ticket be resolved?", "doc": "IT_Usage_Policy.md", "section": "7. IT Support and Service Levels"},
+    {"q": "Can I accept a gift from a vendor?", "doc": "Code_of_Conduct.txt", "section": "5. Gifts and Hospitality"},
+    {"q": "What are the core working hours?", "doc": "Code_of_Conduct.txt", "section": "2. Working Hours and Attendance"},
+    {"q": "How long is the probation period?", "doc": "Onboarding_Guide.pdf", "section": "5. Probation"},
+    {"q": "What health insurance cover do employees get?", "doc": "Onboarding_Guide.pdf", "section": "6. Pay and Benefits"},
+    {"q": "Which documents must a new joiner submit?", "doc": "Onboarding_Guide.pdf", "section": "3. Documents to Submit"}
+  ],
+  "unsupported": [
+    "What is the office wifi password?",
+    "Does the company reimburse gym membership?",
+    "How many stock options will I get?",
+    "What is the weather in Kolkata today?",
+    "Who won the cricket match yesterday?"
+  ]
+}

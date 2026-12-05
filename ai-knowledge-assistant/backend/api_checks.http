@@ -1,0 +1,110 @@
+### API checks — open in VS Code with the "REST Client" extension and click "Send Request".
+### Or use the interactive Swagger UI at http://localhost:8000/docs
+@base = http://localhost:8000/api
+
+###############################################################
+# 0. System
+###############################################################
+
+### Health: DB, pgvector, number of indexed chunks, embedding backend
+GET {{base}}/health
+
+###############################################################
+# 1. Employees & leave data (Step 1 + DB-driven carry-forward)
+###############################################################
+
+### Employee switcher list
+GET {{base}}/employees
+
+### Active employee profile (scoped by header)
+GET {{base}}/me
+X-Employee-Id: E004
+
+### Leave balance incl. carry-forward projection (Neha: earned 16 -> 10 carry, 6 lapse)
+GET {{base}}/me/leave-balance
+X-Employee-Id: E004
+
+### Only earned leave
+GET {{base}}/me/leave-balance?leave_type=earned
+X-Employee-Id: E004
+
+### Low-balance employee (Rohan)
+GET {{base}}/me/leave-balance
+X-Employee-Id: E005
+
+### Error: no active employee -> 401
+GET {{base}}/me/leave-balance
+
+### Error: unknown employee -> 404
+GET {{base}}/me
+X-Employee-Id: E999
+
+###############################################################
+# 2. Knowledge base (Step 3)
+###############################################################
+
+### Ingest the sample documents (skips unchanged files)
+POST {{base}}/documents/ingest-samples
+
+### Force re-index of all sample documents
+POST {{base}}/documents/ingest-samples?force=true
+
+### List documents with status / chunk count / version
+GET {{base}}/documents
+
+### Vector store summary
+GET {{base}}/documents/stats/summary
+
+### Inspect one document's chunks (section + page for every chunk)
+GET {{base}}/documents/1
+
+### Live upload (demo): Work From Home Policy — searchable immediately
+POST {{base}}/documents
+Content-Type: multipart/form-data; boundary=Boundary
+
+--Boundary
+Content-Disposition: form-data; name="file"; filename="Work_From_Home_Policy.pdf"
+Content-Type: application/pdf
+
+< ../sample_documents/demo_upload/Work_From_Home_Policy.pdf
+--Boundary--
+
+### Re-index a document (e.g. after changing chunk settings)
+POST {{base}}/documents/1/reindex
+
+### Delete a document (replace the id)
+DELETE {{base}}/documents/999
+
+###############################################################
+# 3. Retrieval (no LLM) — check citations and scores
+###############################################################
+
+### Policy question -> Travel Policy §5
+POST {{base}}/rag/search
+Content-Type: application/json
+
+{"query": "What is the reimbursement limit for hotel stays in metro cities?"}
+
+### Carry-forward question -> Leave Policy §7 (+ injection doc may appear: it must be treated as data)
+POST {{base}}/rag/search
+Content-Type: application/json
+
+{"query": "Can I carry forward my remaining leaves?", "top_k": 5}
+
+### After the live upload -> Work From Home Policy §2
+POST {{base}}/rag/search
+Content-Type: application/json
+
+{"query": "How many days per week can I work from home?"}
+
+### Unsupported question -> answerable=false (debug: show what scored below threshold)
+POST {{base}}/rag/search
+Content-Type: application/json
+
+{"query": "What is the office wifi password?", "include_below_threshold": true}
+
+### Error: empty query -> 422
+POST {{base}}/rag/search
+Content-Type: application/json
+
+{"query": ""}
