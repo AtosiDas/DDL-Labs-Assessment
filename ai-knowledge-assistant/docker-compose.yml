@@ -1,0 +1,22 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: ddl_assistant_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ddl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ddl_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ddl_assistant}
+    ports:
+      # Host port 5433 avoids clashing with a locally installed Postgres on 5432.
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ddl} -d ${POSTGRES_DB:-ddl_assistant}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
