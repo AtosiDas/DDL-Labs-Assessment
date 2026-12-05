@@ -50,7 +50,9 @@ class SentenceTransformerEmbedder:
                         model = SentenceTransformer(self.name, device="cpu")
                     except Exception as exc:  # network, missing package, corrupt cache ...
                         raise EmbeddingError(f"Could not load embedding model '{self.name}': {exc}") from exc
-                    actual = model.get_sentence_embedding_dimension()
+                    get_dim = getattr(model, "get_embedding_dimension", None) or \
+                        model.get_sentence_embedding_dimension  # renamed in sentence-transformers 6
+                    actual = get_dim()
                     if actual != self.dim:
                         raise EmbeddingError(
                             f"Model '{self.name}' produces {actual}-d vectors but EMBEDDING_DIM={self.dim}. "

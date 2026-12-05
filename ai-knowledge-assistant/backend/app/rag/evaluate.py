@@ -79,11 +79,18 @@ def main() -> int:
     print(f"  expected-chunk score:    min={min(supported_expected or [0]):.3f}")
     print(f"  unsupported top-1 score: max={max(unsupported_top):.3f}  median={statistics.median(unsupported_top):.3f}")
     lo, hi = max(unsupported_top), min(supported_top)
+    # Missing a supported answer is worse than letting an unsupported question reach the LLM
+    # (which is instructed to say "not found" when excerpts lack the answer), so the threshold
+    # must sit BELOW the weakest supported score, with a safety margin.
+    recall_safe = round(hi - 0.05, 2)
     if hi > lo:
         print(f"  -> separable. Suggested SIMILARITY_THRESHOLD = {round((lo + hi) / 2, 2)} (midpoint of the gap)")
     else:
-        print(f"  -> NOT cleanly separable (overlap {hi:.3f} <= {lo:.3f}); prefer a threshold near {round(lo, 2)} "
-              "and rely on the LLM grounding check for borderline cases.")
+        rejected = sum(s < recall_safe for s in unsupported_top)
+        print(f"  -> NOT cleanly separable (weakest supported {hi:.3f} <= strongest unsupported {lo:.3f}).")
+        print(f"     Suggested SIMILARITY_THRESHOLD = {recall_safe} (weakest supported - 0.05): keeps every supported")
+        print(f"     question and rejects {rejected}/{len(unsupported_top)} unsupported ones at retrieval; the rest "
+              "rely on the LLM grounding rule.")
     return 0
 
 

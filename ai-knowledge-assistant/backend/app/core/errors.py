@@ -44,3 +44,8 @@ class UnprocessableError(AppError):
 class ServiceUnavailableError(AppError):
     status_code = 503
     code = "service_unavailable"
+
+
+class ConflictError(AppError):
+    status_code = 409
+    code = "conflict"

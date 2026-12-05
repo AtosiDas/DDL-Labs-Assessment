@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select, text
 
 from app.api.errors import register_exception_handlers
-from app.api.routes import documents, employees, rag
+from app.api.routes import admin, chat, documents, employees, rag
 from app.config import get_settings
 from app.db.session import SessionLocal, engine
 from app.models import DocumentChunk
@@ -31,7 +31,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="AI Knowledge Assistant & Workflow Automation Agent",
-    version="0.3.0",
+    version="0.4.0",
     description="Internal HR / IT / Operations assistant with RAG and controlled tool calling.",
     lifespan=lifespan,
 )
@@ -46,6 +46,8 @@ register_exception_handlers(app)
 app.include_router(employees.router)
 app.include_router(documents.router)
 app.include_router(rag.router)
+app.include_router(chat.router)
+app.include_router(admin.router)
 
 
 @app.get("/api/health", tags=["system"])

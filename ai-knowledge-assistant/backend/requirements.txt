@@ -13,6 +13,12 @@ psycopg[binary]==3.2.*
 pgvector==0.3.*
 alembic==1.14.*
 
+# LLM (Google Gemini)
+google-genai>=1.0
+
+# Time zone data (needed on Windows for zoneinfo)
+tzdata
+
 # Embeddings (local model; first run downloads ~90 MB from Hugging Face)
 sentence-transformers>=3.0
 

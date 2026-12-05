@@ -11,7 +11,8 @@ BACKEND_DIR = PROJECT_ROOT / "backend"
 SAMPLE_DOCS_DIR = PROJECT_ROOT / "sample_documents"
 
 # Cosine-similarity cut-offs differ per embedding backend (different score scales).
-DEFAULT_THRESHOLDS = {"sentence-transformers": 0.30, "hashing": 0.18}
+# sentence-transformers value calibrated on MiniLM-L6-v2 + hybrid search, see docs/rag_evaluation.md.
+DEFAULT_THRESHOLDS = {"sentence-transformers": 0.35, "hashing": 0.18}
 
 
 class Settings(BaseSettings):
@@ -42,7 +43,20 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 5
     # Empty -> per-backend default below (calibrated with `python -m app.rag.evaluate`).
     similarity_threshold: float | None = None
+    # Query is answerable if best cosine >= threshold; kept chunks may be up to this margin below it.
+    similarity_floor_margin: float = 0.10
+    hybrid_search: bool = True  # vector + Postgres full-text, merged with reciprocal rank fusion
+    retrieval_candidates: int = 20  # per-method candidate pool before fusion
     max_upload_mb: int = 10
+
+    # Agent
+    app_timezone: str = "Asia/Kolkata"
+    agent_max_steps: int = 6  # LLM <-> tool round trips per user message
+    agent_history_messages: int = 12  # previous chat messages sent as context
+    pending_action_ttl_minutes: int = 15
+    # Remove instruction-like paragraphs from retrieved text before the LLM sees it (defence in depth;
+    # set false to demonstrate that the system prompt alone also resists the injection test).
+    sanitize_retrieved_instructions: bool = True
 
     # App
     upload_dir: str = "./data/uploads"
@@ -57,7 +71,7 @@ class Settings(BaseSettings):
     def effective_similarity_threshold(self) -> float:
         if self.similarity_threshold is not None:
             return self.similarity_threshold
-        return DEFAULT_THRESHOLDS.get(self.embedding_backend, 0.30)
+        return DEFAULT_THRESHOLDS.get(self.embedding_backend, 0.35)
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -30,3 +30,18 @@ def add_working_days(start: date, n: int, holidays: Iterable[date] = ()) -> date
             if count == n:
                 return cur
         cur += timedelta(days=1)
+
+
+def today_local() -> date:
+    """Today's date in the company time zone (APP_TIMEZONE, default Asia/Kolkata)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from app.config import get_settings
+
+    return datetime.now(ZoneInfo(get_settings().app_timezone)).date()
+
+
+def fmt_date(d: date) -> str:
+    """'Thu, 10 Dec 2026'"""
+    return d.strftime("%a, %d %b %Y").replace(" 0", " ")

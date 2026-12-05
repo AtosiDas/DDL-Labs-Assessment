@@ -58,6 +58,9 @@ class RetrievedChunkOut(BaseModel):
     content: str
     score: float
     above_threshold: bool
+    vector_rank: int | None = None
+    keyword_rank: int | None = None
+    rrf_score: float = 0.0
     citation: str
 
 
