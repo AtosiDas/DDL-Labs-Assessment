@@ -9,7 +9,9 @@
 from __future__ import annotations
 
 import logging
+import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -29,6 +31,7 @@ from app.utils.dates import today_local
 log = logging.getLogger(__name__)
 MAX_MESSAGE_CHARS = 2000
 MAX_CALLS_PER_STEP = 6
+EventSink = Callable[[str, dict], None]  # (event_name, payload) — used for SSE streaming
 CONFIRM_HINT = "Please review the details above and press **Confirm** to proceed, or **Cancel**."
 
 
@@ -89,8 +92,19 @@ def run_agent_turn(
     *,
     llm: LLMClient | None = None,
     today: date | None = None,
+    on_event: EventSink | None = None,
 ) -> AgentResult:
+    """Run one user turn. If `on_event` is given, progress is reported as it happens:
+    conversation -> (tool_start, tool_end)* -> token* (answer text in chunks)."""
     settings = get_settings()
+
+    def emit(event: str, payload: dict) -> None:
+        if on_event is not None:
+            try:
+                on_event(event, payload)
+            except Exception:  # noqa: BLE001 - a broken listener must not break the turn
+                log.exception("Event listener failed")
+
     message = (message or "").strip()
     if not message:
         raise BadRequestError("Message must not be empty.")
@@ -100,6 +114,7 @@ def run_agent_turn(
     llm = llm or get_llm()
 
     conv = get_or_create_conversation(db, employee, conversation_id, message)
+    emit("conversation", {"conversation_id": conv.id})
     turns = _history(db, conv.id, settings.agent_history_messages)
     db.add(ChatMessage(conversation_id=conv.id, role=MessageRole.USER, content=message))
     db.flush()
@@ -122,6 +137,7 @@ def run_agent_turn(
             turns.append(Turn("assistant_tool_calls", tool_calls=calls, raw=resp.raw))
             results = []
             for call in calls:
+                emit("tool_start", {"tool": call.name, "input": call.args})
                 outcome = execute_tool(ctx, call)
                 results.append((call, outcome.output))
                 trace.append({
@@ -131,6 +147,8 @@ def run_agent_turn(
                     {k: v for k, v in outcome.output.items() if k != "results"} |
                     {"citations": [r["citation"] for r in outcome.output.get("results", [])]},
                 })
+                emit("tool_end", {"tool": call.name, "status": outcome.status.value,
+                                  "summary": trace[-1]["summary"]})
             turns.append(Turn("tool_results", tool_results=results))
         else:
             answer = ("I could not finish this request within the allowed number of steps. "
@@ -156,6 +174,8 @@ def run_agent_turn(
     db.add(msg)
     conv.updated_at = utcnow()
     db.commit()
+    for piece in re.findall(r"\S+\s*", answer):  # answer text in word-sized chunks
+        emit("token", {"text": piece})
     return AgentResult(
         conversation_id=conv.id, message_id=msg.id, answer=answer, sources=ctx.sources, tool_calls=trace,
         pending_actions=open_actions, email_drafts=ctx.email_drafts, error=error,

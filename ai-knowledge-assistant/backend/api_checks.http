@@ -217,3 +217,53 @@ X-Employee-Id: E004
 
 ### Admin: tool-call activity log
 GET {{base}}/admin/tool-calls?limit=50
+
+###############################################################
+# 5. My Requests, Admin, streaming (Step 5)
+###############################################################
+
+### My Requests page: leave requests + tickets + email drafts + pending confirmations
+GET {{base}}/me/requests
+X-Employee-Id: E004
+
+### My leave requests, filtered
+GET {{base}}/me/leave-requests?status=pending
+X-Employee-Id: E004
+
+### My tickets
+GET {{base}}/me/tickets
+X-Employee-Id: E004
+
+### My email drafts (created when a leave request is confirmed)
+GET {{base}}/me/email-drafts
+X-Employee-Id: E004
+
+### Isolation: Rohan only ever sees his own records
+GET {{base}}/me/requests
+X-Employee-Id: E005
+
+### Error: invalid filter value -> 422
+GET {{base}}/me/leave-requests?status=maybe
+X-Employee-Id: E004
+
+### Admin dashboard numbers
+GET {{base}}/admin/stats
+
+### Admin: all leave requests (filter: status=pending|approved|rejected|cancelled)
+GET {{base}}/admin/leave-requests?status=pending
+
+### Admin: all tickets (filters: status, category=IT|HR|OPERATIONS, priority)
+GET {{base}}/admin/tickets?category=IT
+
+### Admin: all email drafts
+GET {{base}}/admin/email-drafts
+
+### Admin: failed / rejected tool calls only
+GET {{base}}/admin/tool-calls?status=validation_error
+
+### Streaming chat (Server-Sent Events): watch tool_start / tool_end / token / done events
+POST {{base}}/chat/stream
+Content-Type: application/json
+X-Employee-Id: E004
+
+{"message": "Can I carry forward my remaining leaves?"}

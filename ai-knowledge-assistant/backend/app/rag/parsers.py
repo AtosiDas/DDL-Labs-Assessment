@@ -22,6 +22,9 @@ NUMBERED_HEADING_RE = re.compile(r"^(\d{1,2})\.\s+([A-Z][^.:;]{1,80})$")
 CLAUSE_RE = re.compile(r"^\d{1,2}\.\d{1,2}\s")
 BULLET_RE = re.compile(r"^\s*[-•*]\s+")
 PAGE_NUMBER_RE = re.compile(r"^(page\s*)?\d{1,3}(\s*(of|/)\s*\d{1,3})?$", re.IGNORECASE)
+# Footer text with the page number on the same line ("Acme Corp - Leave Policy Page 2"); pypdf >= 7
+# extracts footers like this, pypdf 6 as two separate lines.
+TRAILING_PAGE_RE = re.compile(r"\bpage\s*\d{1,3}(\s*(of|/)\s*\d{1,3})?$", re.IGNORECASE)
 MD_TABLE_SEPARATOR_RE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
 
 
@@ -73,11 +76,15 @@ def parse_pdf(data: bytes, filename: str) -> ParsedDocument:
 
     page_lines = [[clean_text(ln) for ln in p.splitlines() if clean_text(ln)] for p in pages]
 
-    # Repeated header/footer lines: short lines that appear on at least half the pages.
+    # Repeated header/footer lines: short lines that appear on at least half the pages. Digits are
+    # ignored when comparing, so "… Page 1" / "… Page 2" count as the same line.
+    def _key(line: str) -> str:
+        return re.sub(r"\d+", "#", line)
+
     boilerplate: set[str] = set()
     if len(page_lines) > 1:
-        counts = Counter(ln for lines in page_lines for ln in set(lines))
-        boilerplate = {ln for ln, c in counts.items() if c >= max(2, len(page_lines) // 2) and len(ln) < 120}
+        counts = Counter(_key(ln) for lines in page_lines for ln in set(lines))
+        boilerplate = {k for k, c in counts.items() if c >= max(2, len(page_lines) // 2) and len(k) < 120}
 
     title = (reader.metadata.title if reader.metadata and reader.metadata.title else None) or None
     segments: list[Segment] = []
@@ -90,8 +97,22 @@ def parse_pdf(data: bytes, filename: str) -> ParsedDocument:
                 segments.append(Segment(" ".join(para), section, page_no))
                 para.clear()
 
-        for ln in lines:
-            if ln in boilerplate or PAGE_NUMBER_RE.match(ln):
+        # Footer/header next to a "Page N" line at the edge of the page (also catches single-page
+        # PDFs, where the repeated-line check above cannot work).
+        edge = {0, 1, len(lines) - 2, len(lines) - 1}
+        skip: set[int] = set()
+        for j, ln in enumerate(lines):
+            if j in edge and len(ln) < 120 and TRAILING_PAGE_RE.search(ln) and not _is_heading(ln):
+                skip.add(j)  # footer and page number on one line
+            if PAGE_NUMBER_RE.match(ln):
+                skip.add(j)
+                for k in (j - 1, j + 1):
+                    if (0 <= k < len(lines) and k in edge and len(lines[k]) < 100
+                            and not lines[k].endswith(".") and not _is_heading(lines[k])):
+                        skip.add(k)
+
+        for idx, ln in enumerate(lines):
+            if _key(ln) in boilerplate or idx in skip:
                 continue
             if _is_heading(ln):
                 flush()

@@ -40,7 +40,6 @@ from app.models import (
 )
 from app.utils.dates import add_working_days, working_days
 
-YEAR = date.today().year
 
 # Company holiday calendar (kept in sync with the Leave Policy document).
 HOLIDAYS: list[tuple[date, str]] = [
@@ -84,7 +83,7 @@ EMPLOYEES = [
     ("E005", "Rohan Das", "rohan.das@acmecorp.example", "HR",
      "HR Executive", "E002", date(2022, 11, 14)),
     ("E006", "Sneha Iyer", "sneha.iyer@acmecorp.example", "Operations",
-     "Operations Analyst", "E001", date(YEAR, 8, 1)),
+     "Operations Analyst", "E001", None),  # joins 1 Aug of the seeded year (pro-rated)
 ]
 
 # code -> {leave_type: (allotted, carried_forward, used)}
@@ -105,15 +104,15 @@ def _holiday_dates() -> list[date]:
     return [d for d, _ in HOLIDAYS]
 
 
-def _past_range(days_ago: int, length: int) -> tuple[date, date]:
+def _past_range(today: date, days_ago: int, length: int) -> tuple[date, date]:
     hols = _holiday_dates()
-    start = add_working_days(date.today() - timedelta(days=days_ago), 1, hols)
+    start = add_working_days(today - timedelta(days=days_ago), 1, hols)
     return start, add_working_days(start, length, hols)
 
 
-def _future_range(days_ahead: int, length: int) -> tuple[date, date]:
+def _future_range(today: date, days_ahead: int, length: int) -> tuple[date, date]:
     hols = _holiday_dates()
-    start = add_working_days(date.today() + timedelta(days=days_ahead), 1, hols)
+    start = add_working_days(today + timedelta(days=days_ahead), 1, hols)
     return start, add_working_days(start, length, hols)
 
 
@@ -126,14 +125,18 @@ def reset(db: Session) -> None:
     db.commit()
 
 
-def seed(db: Session) -> None:
+def seed(db: Session, today: date | None = None) -> None:
+    """Insert sample data. `today` anchors the leave year and relative request dates
+    (tests pass a fixed date so results are deterministic)."""
+    today = today or date.today()
+    year = today.year
     db.add_all(PublicHoliday(holiday_date=d, name=n) for d, n in HOLIDAYS)
     db.add_all(LeavePolicyRule(effective_from=date(2026, 1, 1), **r) for r in LEAVE_RULES)
 
     by_code: dict[str, Employee] = {}
     for code, name, email, dept, title, _mgr, doj in EMPLOYEES:
         emp = Employee(employee_code=code, full_name=name, email=email, department=dept,
-                       designation=title, date_of_joining=doj)
+                       designation=title, date_of_joining=doj or date(year, 8, 1))
         db.add(emp)
         by_code[code] = emp
     db.flush()
@@ -144,7 +147,7 @@ def seed(db: Session) -> None:
     balances: dict[tuple[str, LeaveType], LeaveBalance] = {}
     for code, per_type in BALANCES.items():
         for lt, (allotted, cf, used) in per_type.items():
-            b = LeaveBalance(employee_id=by_code[code].id, leave_type=lt, year=YEAR,
+            b = LeaveBalance(employee_id=by_code[code].id, leave_type=lt, year=year,
                              allotted=Decimal(str(allotted)), carried_forward=Decimal(str(cf)),
                              used=Decimal(str(used)), pending=Decimal("0"))
             db.add(b)
@@ -161,12 +164,12 @@ def seed(db: Session) -> None:
             balances[(code, lt)].pending += n
 
     # Historical (already counted in `used`) and pending (reserved in `pending`).
-    leave("E004", LeaveType.CASUAL, _past_range(70, 2), LeaveStatus.APPROVED, "Family function")
-    leave("E004", LeaveType.EARNED, _past_range(150, 4), LeaveStatus.APPROVED, "Vacation")
-    leave("E002", LeaveType.EARNED, _future_range(12, 3), LeaveStatus.PENDING, "Year-end trip")
-    leave("E003", LeaveType.CASUAL, _future_range(9, 1), LeaveStatus.PENDING, "Personal errand")
-    leave("E005", LeaveType.SICK, _past_range(40, 2), LeaveStatus.APPROVED, "Fever")
-    leave("E001", LeaveType.CASUAL, _past_range(20, 1), LeaveStatus.REJECTED, "Overlaps quarter close")
+    leave("E004", LeaveType.CASUAL, _past_range(today, 70, 2), LeaveStatus.APPROVED, "Family function")
+    leave("E004", LeaveType.EARNED, _past_range(today, 150, 4), LeaveStatus.APPROVED, "Vacation")
+    leave("E002", LeaveType.EARNED, _future_range(today, 12, 3), LeaveStatus.PENDING, "Year-end trip")
+    leave("E003", LeaveType.CASUAL, _future_range(today, 9, 1), LeaveStatus.PENDING, "Personal errand")
+    leave("E005", LeaveType.SICK, _past_range(today, 40, 2), LeaveStatus.APPROVED, "Fever")
+    leave("E001", LeaveType.CASUAL, _past_range(today, 20, 1), LeaveStatus.REJECTED, "Overlaps quarter close")
 
     db.add_all([
         Ticket(employee_id=by_code["E004"].id, category=TicketCategory.IT, priority=TicketPriority.MEDIUM,
@@ -203,7 +206,7 @@ def main() -> int:
             return 0
         seed(db)
         count = len(db.scalars(select(Employee)).all())
-        print(f"Seeded {count} employees, leave rules, balances for {YEAR}, holidays, leave requests and tickets.")
+        print(f"Seeded {count} employees, leave rules, balances for {date.today().year}, holidays, leave requests and tickets.")
     return 0
 
 

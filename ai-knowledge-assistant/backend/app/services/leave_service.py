@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError
 from app.models import Employee, LeaveBalance, LeavePolicyRule, LeaveRequest, LeaveStatus, LeaveType, PublicHoliday
-from app.utils.dates import fmt_date, working_days
+from app.utils.dates import fmt_date, today_local, working_days
 
 MAX_REQUEST_SPAN_DAYS = 60
 
@@ -65,7 +65,7 @@ def get_leave_balance_summary(
     The projection assumes the current available balance stays unused until 31 Dec;
     pending requests are treated as days that will be used.
     """
-    year = year or date.today().year
+    year = year or today_local().year
     stmt = select(LeaveBalance).where(LeaveBalance.employee_id == employee_id, LeaveBalance.year == year)
     if leave_type is not None:
         stmt = stmt.where(LeaveBalance.leave_type == leave_type)
