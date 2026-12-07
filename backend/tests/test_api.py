@@ -112,7 +112,7 @@ def test_confirm_and_cancel_endpoints(client, scripted):
     """Chat prepares a leave request → POST confirm; confirm again; confirm unknown id. Expected: 200 with ✅ message, then 409 conflict, then 404."""
     scripted([call("create_leave_request", leave_type="casual", start_date="2026-12-10", end_date="2026-12-11"),
               say("Prepared — please confirm.")])
-    pa = client.post("/api/chat", headers=H("E004"), json={"message": "apply"}).json()["pending_actions"][0]
+    pa = client.post("/api/chat", headers=H("E004"), json={"message": "Apply for casual leave on 10-11 Dec"}).json()["pending_actions"][0]
     r = client.post(f"/api/actions/{pa['id']}/confirm", headers=H("E004"))
     assert r.status_code == 200 and r.json()["message"].startswith("✅")
     r = client.post(f"/api/actions/{pa['id']}/confirm", headers=H("E004"))

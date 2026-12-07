@@ -62,7 +62,7 @@ def test_pending_actions_list_scoped(client, scripted):
     """Neha has a pending action; Rohan lists his pending actions. Expected: Rohan sees none."""
     scripted([call("create_leave_request", leave_type="casual", start_date="2026-12-10", end_date="2026-12-11"),
               say("Please confirm.")])
-    client.post("/api/chat", headers=H("E004"), json={"message": "apply"})
+    client.post("/api/chat", headers=H("E004"), json={"message": "Apply for casual leave on 10-11 Dec"})
     assert len(client.get("/api/actions/pending", headers=H("E004")).json()) == 1
     assert client.get("/api/actions/pending", headers=H("E005")).json() == []
 

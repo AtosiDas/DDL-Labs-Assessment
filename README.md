@@ -15,7 +15,7 @@ and nothing is written to the database until the employee clicks **Confirm**.
 | **Database & vector store** | **PostgreSQL 16 + pgvector** (HNSW cosine index) and Postgres full-text search, in Docker |
 | **Backend** | Python 3.11+, **FastAPI**, SQLAlchemy 2, Alembic, Pydantic v2 |
 | **Frontend** | **React 19 + TypeScript**, Vite, Tailwind CSS v4, React Router |
-| **Tests** | pytest: 132 test cases, generated test report in [`docs/test_report.md`](docs/test_report.md) |
+| **Tests** | pytest: 136 test cases, generated test report in [`docs/test_report.md`](docs/test_report.md) |
 
 ---
 
@@ -210,8 +210,10 @@ Full evaluation and calibration details: [`docs/rag_evaluation.md`](docs/rag_eva
 **Retrieval** (`rag/retriever.py`)
 - **Hybrid search:** top-20 by vector similarity plus top-20 by Postgres full-text rank, merged with
   **Reciprocal Rank Fusion** (k = 60). Keyword search catches exact terms ("pro-rated",
-  "Rs. 5,000") and wording mismatches that a small embedding model blurs. It raised MRR (how high the
-  right answer ranks) from 0.70 to 0.84 on the offline test backend, and fixed a real miss with MiniLM.
+  "Rs. 5,000") and questions worded differently from the documents. With MiniLM on our 19-question set
+  it is roughly neutral (MRR 0.965 vs 0.974 vector-only; hybrid still has the expected section in the top 3 for all 19), because those questions use the
+  documents' own words. It is kept for differently worded questions, which tests check for. See
+  [`docs/rag_evaluation.md`](docs/rag_evaluation.md#effect-of-hybrid-search).
 - **top-k = 5.** With MiniLM, hit@3 is already 100%, so 5 leaves a margin. Hybrid questions need
   passages from two sections, and 5 × ≤180 tokens keeps the prompt small.
 - **Similarity threshold = 0.35** (cosine).
@@ -253,6 +255,9 @@ Full evaluation and calibration details: [`docs/rag_evaluation.md`](docs/rag_eva
   - The available balance (allotted + carried in − used − pending) must cover the request.
   - No overlap with existing pending or approved requests.
   - All problems are reported together, so the user can fix them in one go.
+  - **The leave type must come from the employee.** If nothing they typed in the conversation names it
+    ("casual", "sick"/"unwell", "earned"/"vacation", …), the tool refuses and tells the model to ask. This
+    makes clarifying an ambiguous request deterministic rather than up to the model.
 - **Carry-forward** comes from the `leave_policy_rules` table, which mirrors the Leave Policy. A test
   checks that the two agree. Earned leave carries up to 10 days; casual and sick leave don't carry.
 - **Confirmation lifecycle:** `pending → confirmed | cancelled | expired (15 min) | failed`. Confirm
@@ -306,11 +311,11 @@ pytest --report=../docs/test_report.md        # offline: ~10 s, no API key or ne
 | Area | Cases |
 |---|---|
 | Document parsing & chunking | 10 |
-| Retrieval quality (19 known-source questions) & re-ingestion | 27 |
+| Retrieval quality (19 known-source questions, hybrid vs vector) & re-ingestion | 28 |
 | Tool input validation & execution | 14 |
 | Business rules (balance deduction, dates, duplicates, confirmation, rules vs policy) | 21 |
 | API endpoints incl. invalid input & error responses | 14 |
-| Agent behaviour (supported / unsupported / ambiguous, chaining, context) | 12 |
+| Agent behaviour (supported / unsupported / ambiguous, chaining, context) | 15 |
 | Failure handling (mocked Gemini errors, database, vector store, embeddings) | 12 |
 | User data isolation | 7 |
 | Live AI questions (real Gemini + MiniLM) | 15 |

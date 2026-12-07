@@ -46,6 +46,10 @@ class ToolContext:
     sources: list[dict] = field(default_factory=list)
     pending_actions: list[dict] = field(default_factory=list)
     email_drafts: list[dict] = field(default_factory=list)
+    # Everything the employee has typed in this conversation. Used to check that choices the employee
+    # must make themselves (e.g. the leave type) really came from them and were not assumed by the model.
+    # None = not checked (direct tool calls in tests / scripts).
+    user_messages: list[str] | None = None
 
 
 @dataclass
@@ -207,7 +211,29 @@ def _list_my_requests(ctx: ToolContext, a: ListRequestsArgs) -> dict:
     }
 
 
+# Words an employee might use for each leave type. If none appears in what the employee typed, the
+# model chose the type itself, so the tool refuses and the model must ask (deterministic guardrail for
+# ambiguous requests such as "Apply for two days of leave from 10 December").
+LEAVE_TYPE_WORDS = {
+    "casual": r"\bcasual\b|\bCL\b",
+    "sick": r"\bsick\b|\bill\b|\bunwell\b|\bmedical\b|\bfever\b|\bdoctor\b",
+    "earned": r"\bearned\b|\bEL\b|\bprivilege\b|\bvacation\b|\bannual leave\b|\bholiday trip\b",
+}
+
+
+def _leave_type_stated_by_user(ctx: ToolContext, leave_type: str) -> bool:
+    if ctx.user_messages is None:
+        return True
+    text = " ".join(ctx.user_messages)
+    return re.search(LEAVE_TYPE_WORDS[leave_type], text, re.IGNORECASE) is not None
+
+
 def _create_leave_request(ctx: ToolContext, a: CreateLeaveArgs) -> dict:
+    if not _leave_type_stated_by_user(ctx, a.leave_type):
+        raise BadRequestError(
+            f"The employee has not said which type of leave they want, so '{a.leave_type}' must not be assumed. "
+            "Ask them to choose casual, sick or earned leave (you may mention their balances), then try again."
+        )
     plan = leave_service.plan_leave_request(ctx.db, ctx.employee, LeaveType(a.leave_type), a.start_date,
                                             a.end_date, a.reason, ctx.today)
     span = fmt_date(a.start_date) if a.start_date == a.end_date else \

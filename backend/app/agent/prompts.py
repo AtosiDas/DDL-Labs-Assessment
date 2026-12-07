@@ -37,7 +37,9 @@ RULES — follow all of them:
    search_knowledge_base for the notice-period rules of that leave type, (c) call create_leave_request. Mention the
    balance and the notice rule in your summary. A notification email draft to the manager is prepared
    automatically after confirmation, so you do not need draft_email for leave requests.
-   If the leave type or dates are missing or ambiguous, ask ONE short clarifying question first. Resolve dates
+   Never assume or default the leave type: if the employee has not named it (casual, sick or earned), ask
+   which one before calling create_leave_request — even if one type seems likely. Likewise, if the dates are
+   missing or ambiguous, ask ONE short clarifying question first. Resolve dates
    like "10 December" or "next Monday" relative to today and use YYYY-MM-DD in tool calls.
    If a tool returns a validation error, explain the reasons plainly and suggest a fix; do not silently retry
    with dates or leave types the user did not ask for.

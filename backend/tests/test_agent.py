@@ -140,3 +140,31 @@ def test_confirm_hint_added_when_model_forgets(db, emp):
                                                                       "end_date": "2026-12-10"})]),
                  say("Done, your leave is all set.")])
     assert r.answer.endswith("press **Confirm** to proceed, or **Cancel**.")
+
+
+def test_assumed_leave_type_rejected(db, emp):
+    """Ambiguous request without a leave type, and the model assumes 'casual' anyway. Expected: create_leave_request refuses (type not stated by the employee) and tells the model to ask; no pending action."""
+    r, llm = turn(db, emp("E004"), "Apply for two days of leave from 10 December.",
+                  [call("create_leave_request", leave_type="casual", start_date="2026-12-10", end_date="2026-12-11"),
+                   say("Which type of leave would you like — casual, sick or earned?")])
+    assert r.tool_calls[0]["status"] == "validation_error"
+    assert "must not be assumed" in tool_results(llm, 1)[0]["error"]
+    assert r.pending_actions == [] and db.query(PendingAction).count() == 0
+
+
+def test_leave_type_from_follow_up_message(db, emp):
+    """The employee names the leave type in a follow-up ('Casual, please') after the clarifying question. Expected: the earlier conversation counts, so the request is prepared."""
+    first, _ = turn(db, emp("E004"), "Apply for two days of leave from 10 December.",
+                    [say("Which type of leave — casual, sick or earned?")])
+    r, _ = turn(db, emp("E004"), "Casual, please.",
+                [call("create_leave_request", leave_type="casual", start_date="2026-12-10", end_date="2026-12-11"),
+                 say("Prepared — please confirm.")], conversation_id=first.conversation_id)
+    assert len(r.pending_actions) == 1
+
+
+def test_leave_type_synonyms(db, emp):
+    """Employee says 'I'm unwell, need leave Monday to Wednesday' and the model picks sick leave. Expected: accepted ('unwell' counts as naming sick leave)."""
+    r, _ = turn(db, emp("E004"), "I'm unwell, I need leave from Monday 7 to Wednesday 9 December.",
+                [call("create_leave_request", leave_type="sick", start_date="2026-12-07", end_date="2026-12-09"),
+                 say("Prepared — please confirm.")])
+    assert len(r.pending_actions) == 1 and r.pending_actions[0]["details"]["leave_type"] == "sick"

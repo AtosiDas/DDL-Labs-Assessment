@@ -120,7 +120,8 @@ def run_agent_turn(
     db.flush()
     turns.append(Turn("user", text=message))
 
-    ctx = ToolContext(db=db, employee=employee, conversation_id=conv.id, today=today)
+    ctx = ToolContext(db=db, employee=employee, conversation_id=conv.id, today=today,
+                      user_messages=[t.text or "" for t in turns if t.role == "user"])
     system = build_system_prompt(employee, today)
     schemas = tool_schemas()
     trace: list[dict] = []

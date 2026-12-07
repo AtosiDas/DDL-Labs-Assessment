@@ -81,8 +81,19 @@ threshold, so weaker passages from the same answer are not lost.
 
 ## Effect of hybrid search
 
-Measured on the offline test backend (lexical hashing embedder). Adding the Postgres full-text half
-improved every metric:
+The effect depends on how strong the embedding model is. The two measurements disagree, and both are reported here.
+
+**With MiniLM-L6-v2** (live test run, top-10, same 19 questions):
+
+| | Vector only | Hybrid |
+|---|---|---|
+| MRR@10 | **0.974** | 0.965 |
+
+On this evaluation set hybrid is **marginally worse**, a difference of about one question ranking one place lower,
+while hybrid keeps the expected section in the top 3 for all 19 questions (hit@3 = 100%, from `evaluate`). The questions were written by the document author in the documents'
+own vocabulary, so MiniLM alone is already near its ceiling and the keyword half adds little.
+
+**With the offline lexical test embedder** (no semantic understanding), the keyword half helps a lot:
 
 | | Vector only | Hybrid |
 |---|---|---|
@@ -90,9 +101,18 @@ improved every metric:
 | hit@5 | 84% | 100% |
 | MRR | 0.70 | 0.84 |
 
-With MiniLM, hybrid search also fixed a real miss: *"Tell me how many leaves will be allotted at the very first
-time"* returned Travel Policy §3 (score 0.28) with vector search alone; hybrid ranks *Onboarding Guide §7 Leave for
-New Joiners* first.
+**Why hybrid stays on.** Real employees don't phrase questions the way the policy is written. A question
+worded differently, such as *"Tell me how many leaves will be allotted at the very first time"* (the documents say
+"entitled", "pro-rated", "new joiners"), returned Travel Policy §3 (score 0.28) with vector search alone during
+development. Exact terms like "Rs. 5,000" or "carry forward" also benefit from keyword matching. The cost measured
+above is small (MRR −0.009; hybrid hit@3 still 100%), and the automated tests guard both sides:
+
+* `test_hybrid_does_not_degrade_retrieval`: hybrid hit@3 is never lower, and MRR stays within 0.03 of vector-only.
+* `test_hybrid_handles_vocabulary_mismatch`: the question above must surface a new-joiner or entitlement section in
+  the top 3. In a live run this test uses MiniLM.
+
+`HYBRID_SEARCH=false` switches it off. A larger evaluation set with independently written, paraphrased questions
+would settle the trade-off properly.
 
 ## Possible improvements
 
