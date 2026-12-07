@@ -49,10 +49,11 @@ def test_keyword_hits_alone_do_not_make_query_answerable(db):
 
 
 def test_citation_metadata(db):
-    """Search results carry citation metadata. Expected: document title, section and page (for PDFs) in every result."""
+    """Search results carry citation metadata. Expected: document title, section, page (for PDFs) and upload date in every result."""
     r = search(db, "medical certificate sick leave", top_k=3)[0]
     assert r.document_name == "Leave_Policy.pdf" and r.section == "5. Sick Leave" and r.page == 1
     assert r.citation == "Leave Policy, 5. Sick Leave, page 1"
+    assert r.document_uploaded_at and r.document_uploaded_at.startswith("20")
 
 
 def test_new_document_searchable_immediately(db):

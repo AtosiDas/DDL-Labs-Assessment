@@ -61,6 +61,7 @@ class RetrievedChunkOut(BaseModel):
     vector_rank: int | None = None
     keyword_rank: int | None = None
     rrf_score: float = 0.0
+    document_uploaded_at: str | None = None
     citation: str
 
 

@@ -47,6 +47,7 @@ class RetrievedChunk:
     vector_rank: int | None = None
     keyword_rank: int | None = None
     rrf_score: float = 0.0
+    document_uploaded_at: str | None = None  # metadata: when this version of the document was uploaded
 
     @property
     def citation(self) -> str:
@@ -129,6 +130,7 @@ def search(
             document_title=doc.title, section=chunk.section, page=chunk.page, content=chunk.content,
             score=round(1.0 - float(dist), 4), above_threshold=False,
             vector_rank=vr, keyword_rank=kr, rrf_score=round(rrf, 6),
+            document_uploaded_at=doc.uploaded_at.isoformat() if doc.uploaded_at else None,
         ))
     scored.sort(key=lambda r: (r.rrf_score, r.score), reverse=True)
 

@@ -44,6 +44,7 @@ export interface Source {
   score: number;
   citation: string;
   injection_flagged?: boolean;
+  document_uploaded_at?: string | null;
 }
 
 export interface ToolCallTrace {

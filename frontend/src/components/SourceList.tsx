@@ -1,6 +1,7 @@
 import { BookOpen, ChevronDown, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import type { Source } from "../api/types";
+import { fmtDateTime } from "../lib/format";
 
 /** Citations under an answer; each expands to show the retrieved passage that was given to the model. */
 export function SourceList({ sources }: { sources: Source[] }) {
@@ -40,7 +41,9 @@ export function SourceList({ sources }: { sources: Source[] }) {
                 )}
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{s.content}</p>
                 <p className="mt-2 text-xs text-slate-400">
-                  {s.document_name} · similarity {s.score.toFixed(3)}
+                  {s.document_name}
+                  {s.document_uploaded_at && <> · uploaded {fmtDateTime(s.document_uploaded_at)}</>}
+                  {" "}· similarity {s.score.toFixed(3)}
                 </p>
               </div>
             )}

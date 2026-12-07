@@ -1,11 +1,12 @@
 import { Activity, CalendarDays, ChevronDown, FileText, Mail, RefreshCw, Ticket as TicketIcon, Wrench } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Fragment, useState, type ReactNode } from "react";
 import { api } from "../api/client";
 import { Badge, Button, Card, EmptyState, ErrorBanner, JsonBlock, PageHeader, Spinner, TableWrap, td, th } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
 import { capitalize, fmtDateTime, fmtRange, toolLabel } from "../lib/format";
 
-type Tab = "activity" | "leave" | "tickets" | "drafts";
+type Tab = "activity" | "documents" | "leave" | "tickets" | "drafts";
 
 function Stat({ icon, label, value, sub }: { icon: ReactNode; label: string; value: ReactNode; sub?: string }) {
   return (
@@ -168,6 +169,39 @@ function TicketTable() {
   );
 }
 
+function DocumentTable() {
+  const q = useAsync(() => api.documents(), []);
+  return (
+    <Card title="Uploaded documents" actions={<Link to="/documents" className="text-xs font-medium text-indigo-600 hover:underline">Manage documents →</Link>}>
+      {q.loading && !q.data && <Spinner />}
+      {q.error && <ErrorBanner message={q.error.message} onRetry={q.reload} />}
+      {q.data?.length === 0 && <EmptyState title="No documents uploaded" />}
+      {!!q.data?.length && (
+        <TableWrap>
+          <thead><tr><th className={th}>Document</th><th className={th}>Type</th><th className={th}>Status</th><th className={th}>Chunks</th><th className={th}>Version</th><th className={th}>Uploaded</th><th className={th}>Indexed</th></tr></thead>
+          <tbody>
+            {q.data.map((d) => (
+              <tr key={d.id}>
+                <td className={td}>
+                  <p className="font-medium">{d.title}</p>
+                  <p className="text-xs text-slate-500">{d.original_name}</p>
+                  {d.error_message && <p className="text-xs text-red-600">{d.error_message}</p>}
+                </td>
+                <td className={`${td} uppercase`}>{d.file_type}</td>
+                <td className={td}><Badge value={d.status} /></td>
+                <td className={td}>{d.chunk_count}</td>
+                <td className={td}>v{d.version}</td>
+                <td className={td}>{fmtDateTime(d.uploaded_at)}</td>
+                <td className={td}>{fmtDateTime(d.indexed_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </TableWrap>
+      )}
+    </Card>
+  );
+}
+
 function DraftTable() {
   const q = useAsync(() => api.adminEmailDrafts(), []);
   const [open, setOpen] = useState<number | null>(null);
@@ -198,6 +232,7 @@ export function AdminPage() {
   const s = stats.data;
   const tabs: { id: Tab; label: string; icon: ReactNode }[] = [
     { id: "activity", label: "Agent activity", icon: <Activity className="h-4 w-4" /> },
+    { id: "documents", label: "Documents", icon: <FileText className="h-4 w-4" /> },
     { id: "leave", label: "Leave requests", icon: <CalendarDays className="h-4 w-4" /> },
     { id: "tickets", label: "Tickets", icon: <TicketIcon className="h-4 w-4" /> },
     { id: "drafts", label: "Email drafts", icon: <Mail className="h-4 w-4" /> },
@@ -237,6 +272,7 @@ export function AdminPage() {
       </div>
       <div key={refreshKey}>
         {tab === "activity" && <ActivityLog />}
+        {tab === "documents" && <DocumentTable />}
         {tab === "leave" && <LeaveTable />}
         {tab === "tickets" && <TicketTable />}
         {tab === "drafts" && <DraftTable />}
