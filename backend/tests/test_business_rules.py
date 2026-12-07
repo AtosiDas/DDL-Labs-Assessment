@@ -222,3 +222,27 @@ def test_duplicate_open_ticket_prevented(db, emp):
     with pytest.raises(ticket_service.TicketValidationError, match="already have an open"):
         ticket_service.validate_ticket(db, emp("E004"), TicketCategory.IT, TicketPriority.HIGH,
                                        "vpn disconnects every 30 minutes", "Still happening.")
+
+
+# ------------------------------------------------------------------ rules table vs policy document
+def test_db_leave_rules_match_policy_document(db):
+    """The leave_policy_rules table (used for calculations) against the Leave Policy PDF (used for citations). Expected: every allotment, carry-forward limit, notice period and max-days value appears in the document text."""
+    from app.config import SAMPLE_DOCS_DIR
+    from app.models import LeavePolicyRule
+    from app.rag.parsers import parse_document
+
+    path = SAMPLE_DOCS_DIR / "Leave_Policy.pdf"
+    text = " ".join(s.text for s in parse_document(path.read_bytes(), path.name).segments)
+    rules = {r.leave_type.value: r for r in db.scalars(select(LeavePolicyRule)).all()}
+    n = lambda d: f"{float(d):g}"  # noqa: E731
+    assert f"entitled to {n(rules['casual'].annual_allotment)} days of casual leave" in text
+    assert f"entitled to {n(rules['sick'].annual_allotment)} days of sick leave" in text
+    assert f"entitled to {n(rules['earned'].annual_allotment)} days of earned leave" in text
+    assert f"maximum of {n(rules['earned'].max_carry_forward)} days of unused earned leave is carried forward" in text
+    assert not rules["casual"].carry_forward_allowed and not rules["sick"].carry_forward_allowed
+    assert "Casual leave and sick leave cannot be carried forward" in text
+    assert f"at least {rules['casual'].min_notice_days} working days before" in text
+    assert f"at least {rules['earned'].min_notice_days} calendar days before" in text
+    assert (f"more than {rules['earned'].long_leave_threshold_days} consecutive working days must be applied for "
+            f"at least {rules['earned'].long_leave_notice_days} calendar days") in text
+    assert f"maximum of {rules['casual'].max_consecutive_days} consecutive working days" in text
